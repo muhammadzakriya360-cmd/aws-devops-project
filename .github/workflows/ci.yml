@@ -34,7 +34,7 @@ jobs:
         run: python -m py_compile app.py
 
       - name: Run automated tests
-        run: pytest -v
+        run: python -m pytest -v
 
       - name: Build Docker image
         run: docker build -t devops-flask-app:${{ github.sha }} .
