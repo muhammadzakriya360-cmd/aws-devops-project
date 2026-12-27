@@ -11,8 +11,15 @@ permissions:
 
 jobs:
   test-build-scan:
-    name: Test, Build and Security Scan
+    name: Test, Build, Scan and Publish
     runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      IMAGE_NAME: ghcr.io/muhammadzakriya360-cmd/aws-devops-project
 
     steps:
       - name: Checkout source code
@@ -48,3 +55,25 @@ jobs:
           ignore-unfixed: true
           vuln-type: os,library
           severity: HIGH,CRITICAL
+
+      - name: Tag Docker image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker tag devops-flask-app:${GITHUB_SHA} \
+            ${IMAGE_NAME}:${GITHUB_SHA}
+          docker tag devops-flask-app:${GITHUB_SHA} \
+            ${IMAGE_NAME}:latest
+
+      - name: Login to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@f4ef78c080cd8ba55a85445d5b36e214a81df20a
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Docker image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker push ${IMAGE_NAME}:${GITHUB_SHA}
+          docker push ${IMAGE_NAME}:latest
