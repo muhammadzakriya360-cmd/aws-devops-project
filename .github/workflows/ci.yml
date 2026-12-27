@@ -10,8 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  test-build-scan:
-    name: Test, Build, Scan and Publish
+  test-build-publish:
     runs-on: ubuntu-24.04
 
     permissions:
@@ -56,24 +55,18 @@ jobs:
           vuln-type: os,library
           severity: HIGH,CRITICAL
 
-      - name: Tag Docker image
+      - name: Login to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          docker tag devops-flask-app:${GITHUB_SHA} \
-            ${IMAGE_NAME}:${GITHUB_SHA}
-          docker tag devops-flask-app:${GITHUB_SHA} \
-            ${IMAGE_NAME}:latest
-
-      - name: Login to GitHub Container Registry
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@f4ef78c080cd8ba55a85445d5b36e214a81df20a
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push Docker image to GHCR
+      - name: Publish Docker image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
+          docker tag devops-flask-app:${GITHUB_SHA} ${IMAGE_NAME}:${GITHUB_SHA}
+          docker tag devops-flask-app:${GITHUB_SHA} ${IMAGE_NAME}:latest
           docker push ${IMAGE_NAME}:${GITHUB_SHA}
           docker push ${IMAGE_NAME}:latest
