@@ -1,18 +1,36 @@
 services:
-  web:
-    image: ghcr.io/muhammadzakriya360-cmd/aws-devops-project:${IMAGE_TAG:-latest}
-    container_name: devops-web
-    ports:
-      - "80:8000"
+  lightstock:
+    image: ghcr.io/muhammadzakriya360-cmd/aws-devops-project:${IMAGE_TAG:-lightstock-latest}
+    container_name: lightstock-app
     restart: unless-stopped
     init: true
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    env_file:
+      - .env
+
+    environment:
+      FLASK_ENV: production
+      DATABASE_URL: sqlite:////app/instance/ims.db
+      SESSION_COOKIE_SECURE: "False"
+      PERMANENT_SESSION_LIFETIME: "1800"
+      DEFAULT_LANGUAGE: en
+      ITEMS_PER_PAGE: "20"
+      LOW_STOCK_THRESHOLD: "10"
+
+    volumes:
+      - ./instance:/app/instance
+      - ./logs:/app/logs
+
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)"
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 3
-      start_period: 10s
+      start_period: 40s

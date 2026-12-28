@@ -1,0 +1,71 @@
+name: LightStock Inventory CI
+
+on:
+  push:
+    branches:
+      - inventory-integration
+
+permissions:
+  contents: read
+
+jobs:
+  inventory-ci:
+    name: Test, Build, Scan and Publish LightStock
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      IMAGE_NAME: ghcr.io/muhammadzakriya360-cmd/aws-devops-project
+
+    steps:
+      - name: Checkout inventory source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Check Python syntax
+        run: |
+          python -m compileall -q app run.py app_config.py init_db.py
+
+      - name: Run inventory application tests
+        run: python -m pytest -v
+
+      - name: Build LightStock Docker image
+        run: docker build -t lightstock-ci:${{ github.sha }} .
+
+      - name: Scan image using Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: lightstock-ci:${{ github.sha }}
+          format: table
+          exit-code: '0'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish LightStock image
+        run: |
+          docker tag lightstock-ci:${GITHUB_SHA} ${IMAGE_NAME}:lightstock-${GITHUB_SHA}
+          docker tag lightstock-ci:${GITHUB_SHA} ${IMAGE_NAME}:lightstock-latest
+          docker push ${IMAGE_NAME}:lightstock-${GITHUB_SHA}
+          docker push ${IMAGE_NAME}:lightstock-latest
